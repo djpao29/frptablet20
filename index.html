@@ -1,0 +1,1390 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FRP Admin — Gestión de Clientes y Pagos</title>
+<style>
+/* ============================================================
+   CSS — VARIABLES Y BASE
+   ============================================================ */
+:root{
+  --bg:#0a1224;
+  --bg2:#0d1730;
+  --panel:#121f3d;
+  --panel2:#16264a;
+  --border:#22345c;
+  --text:#e6edf9;
+  --muted:#8ea3c7;
+  --accent:#3b82f6;
+  --accent2:#60a5fa;
+  --green:#22c55e;
+  --amber:#f59e0b;
+  --red:#ef4444;
+  --purple:#8b5cf6;
+  --radius:14px;
+  --shadow:0 8px 24px rgba(0,0,0,.35);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{
+  font-family:'Segoe UI',system-ui,-apple-system,Roboto,Arial,sans-serif;
+  background:radial-gradient(1200px 600px at 80% -10%,#14264d 0%,var(--bg) 55%);
+  color:var(--text);
+  min-height:100vh;
+}
+button{font-family:inherit;cursor:pointer}
+input,select,textarea{font-family:inherit}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:#26375f;border-radius:6px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ============================================================
+   CSS — LAYOUT GENERAL
+   ============================================================ */
+.app{display:flex;min-height:100vh}
+.sidebar{
+  position:fixed;inset:0 auto 0 0;width:240px;z-index:50;
+  background:linear-gradient(180deg,var(--bg2) 0%,#0a1122 100%);
+  border-right:1px solid var(--border);
+  display:flex;flex-direction:column;padding:20px 14px;gap:6px;
+  transition:transform .25s ease;
+}
+.brand{display:flex;align-items:center;gap:10px;padding:6px 10px 18px;border-bottom:1px solid var(--border);margin-bottom:12px}
+.brand-logo{width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--purple));display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.brand h1{font-size:1.05rem;font-weight:700;letter-spacing:.3px}
+.brand small{display:block;color:var(--muted);font-size:.7rem;font-weight:400}
+.nav-btn{
+  display:flex;align-items:center;gap:12px;width:100%;
+  padding:11px 14px;border:none;border-radius:10px;
+  background:transparent;color:var(--muted);font-size:.92rem;text-align:left;
+  transition:background .15s,color .15s;
+}
+.nav-btn svg{flex-shrink:0}
+.nav-btn:hover{background:rgba(59,130,246,.12);color:var(--text)}
+.nav-btn.active{background:linear-gradient(90deg,rgba(59,130,246,.25),rgba(59,130,246,.08));color:#fff;box-shadow:inset 3px 0 0 var(--accent)}
+.sidebar-foot{margin-top:auto;padding:10px;color:var(--muted);font-size:.72rem;text-align:center}
+.main{flex:1;margin-left:240px;padding:26px 30px;min-width:0}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:22px;flex-wrap:wrap}
+.topbar h2{font-size:1.45rem;font-weight:700}
+.topbar p{color:var(--muted);font-size:.85rem;margin-top:2px}
+.menu-toggle{display:none;background:var(--panel);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:9px 12px}
+.section{display:none;animation:fadeIn .25s ease}
+.section.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* ============================================================
+   CSS — TARJETAS ESTADÍSTICAS
+   ============================================================ */
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px;margin-bottom:22px}
+.card{
+  background:linear-gradient(160deg,var(--panel) 0%,var(--bg2) 100%);
+  border:1px solid var(--border);border-radius:var(--radius);
+  padding:18px;display:flex;align-items:center;gap:14px;
+  box-shadow:var(--shadow);transition:transform .15s,border-color .15s;
+}
+.card:hover{transform:translateY(-3px);border-color:var(--accent)}
+.card-icon{width:46px;height:46px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.card h3{font-size:.78rem;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.6px}
+.card .value{font-size:1.55rem;font-weight:800;margin-top:2px}
+.card .sub{font-size:.72rem;color:var(--muted);margin-top:2px}
+.icon-blue{background:rgba(59,130,246,.18);color:var(--accent2)}
+.icon-green{background:rgba(34,197,94,.18);color:var(--green)}
+.icon-amber{background:rgba(245,158,11,.18);color:var(--amber)}
+.icon-purple{background:rgba(139,92,246,.18);color:var(--purple)}
+
+/* ============================================================
+   CSS — PANELES, GRÁFICOS, TABLAS
+   ============================================================ */
+.panel{
+  background:linear-gradient(160deg,var(--panel) 0%,var(--bg2) 100%);
+  border:1px solid var(--border);border-radius:var(--radius);
+  box-shadow:var(--shadow);padding:20px;margin-bottom:20px;
+}
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+.panel-head h3{font-size:1rem;font-weight:700}
+.grid-2{display:grid;grid-template-columns:2fr 1fr;gap:20px}
+.chart-wrap{width:100%;overflow-x:auto}
+.bar{transition:opacity .15s}
+.bar:hover{opacity:.75}
+table{width:100%;border-collapse:collapse;font-size:.88rem}
+thead th{
+  text-align:left;padding:11px 12px;color:var(--muted);font-size:.72rem;
+  text-transform:uppercase;letter-spacing:.6px;border-bottom:1px solid var(--border);white-space:nowrap;
+}
+tbody td{padding:11px 12px;border-bottom:1px solid rgba(34,52,92,.5);vertical-align:middle}
+tbody tr{transition:background .12s}
+tbody tr:hover{background:rgba(59,130,246,.07)}
+.table-scroll{overflow-x:auto}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:.72rem;font-weight:700}
+.badge::before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor}
+.b-green{background:rgba(34,197,94,.15);color:var(--green)}
+.b-amber{background:rgba(245,158,11,.15);color:var(--amber)}
+.b-red{background:rgba(239,68,68,.15);color:var(--red)}
+.b-blue{background:rgba(59,130,246,.15);color:var(--accent2)}
+.amount{font-weight:700;color:var(--green);white-space:nowrap}
+.empty{text-align:center;color:var(--muted);padding:34px 10px;font-size:.9rem}
+.activity-item{display:flex;gap:12px;padding:11px 4px;border-bottom:1px solid rgba(34,52,92,.5);align-items:flex-start}
+.activity-item:last-child{border-bottom:none}
+.act-dot{width:9px;height:9px;border-radius:50%;margin-top:5px;flex-shrink:0}
+.activity-item p{font-size:.85rem}
+.activity-item small{color:var(--muted);font-size:.72rem}
+
+/* ============================================================
+   CSS — BOTONES, FORMULARIOS
+   ============================================================ */
+.btn{
+  display:inline-flex;align-items:center;gap:8px;border:none;border-radius:10px;
+  padding:10px 16px;font-size:.86rem;font-weight:600;transition:filter .15s,transform .1s;
+}
+.btn:hover{filter:brightness(1.15)}
+.btn:active{transform:scale(.97)}
+.btn-primary{background:linear-gradient(135deg,var(--accent),#2563eb);color:#fff}
+.btn-ghost{background:transparent;border:1px solid var(--border);color:var(--text)}
+.btn-green{background:linear-gradient(135deg,#16a34a,#15803d);color:#fff}
+.btn-red{background:linear-gradient(135deg,#dc2626,#b91c1c);color:#fff}
+.btn-sm{padding:6px 10px;font-size:.76rem;border-radius:8px}
+.icon-btn{background:rgba(59,130,246,.12);border:1px solid transparent;color:var(--accent2);border-radius:8px;padding:6px 8px;transition:background .15s}
+.icon-btn:hover{background:rgba(59,130,246,.28)}
+.icon-btn.danger{background:rgba(239,68,68,.12);color:var(--red)}
+.icon-btn.danger:hover{background:rgba(239,68,68,.28)}
+.icon-btn.warn{background:rgba(245,158,11,.12);color:var(--amber)}
+.icon-btn.warn:hover{background:rgba(245,158,11,.28)}
+.actions-cell{display:flex;gap:6px;white-space:nowrap}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.field{display:flex;flex-direction:column;gap:6px}
+.field label{font-size:.78rem;color:var(--muted);font-weight:600}
+.field input,.field select,.field textarea{
+  background:var(--bg2);border:1px solid var(--border);border-radius:10px;
+  padding:10px 12px;color:var(--text);font-size:.88rem;outline:none;transition:border-color .15s;
+}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--accent)}
+.field .err{color:var(--red);font-size:.72rem;min-height:.9rem}
+.field input.invalid,.field select.invalid{border-color:var(--red)}
+.filters{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+.filters .field{min-width:170px;flex:1}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.search-box{position:relative;flex:1;min-width:200px}
+.search-box svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--muted)}
+.search-box input{width:100%;background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:10px 12px 10px 38px;color:var(--text);font-size:.88rem;outline:none}
+.search-box input:focus{border-color:var(--accent)}
+
+/* ============================================================
+   CSS — MODALES Y TOAST
+   ============================================================ */
+.modal-overlay{
+  position:fixed;inset:0;background:rgba(4,8,20,.72);backdrop-filter:blur(3px);
+  display:none;align-items:center;justify-content:center;z-index:100;padding:18px;
+}
+.modal-overlay.open{display:flex}
+.modal{
+  background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);
+  box-shadow:var(--shadow);width:100%;max-width:560px;max-height:90vh;overflow-y:auto;
+  animation:pop .18s ease;
+}
+@keyframes pop{from{opacity:0;transform:scale(.95)}to{opacity:1;transform:scale(1)}}
+.modal-head{display:flex;align-items:center;justify-content:space-between;padding:18px 20px;border-bottom:1px solid var(--border)}
+.modal-head h3{font-size:1.02rem}
+.modal-close{background:none;border:none;color:var(--muted);font-size:1.3rem;line-height:1;padding:4px}
+.modal-close:hover{color:var(--text)}
+.modal-body{padding:20px}
+.modal-foot{display:flex;justify-content:flex-end;gap:10px;padding:16px 20px;border-top:1px solid var(--border)}
+#toast{position:fixed;bottom:24px;right:24px;z-index:200;display:flex;flex-direction:column;gap:8px}
+.toast{
+  background:var(--panel2);border:1px solid var(--border);border-left:4px solid var(--accent);
+  border-radius:10px;padding:12px 18px;font-size:.86rem;box-shadow:var(--shadow);
+  animation:slideIn .25s ease;max-width:320px;
+}
+.toast.success{border-left-color:var(--green)}
+.toast.error{border-left-color:var(--red)}
+.toast.warn{border-left-color:var(--amber)}
+@keyframes slideIn{from{opacity:0;transform:translateX(30px)}to{opacity:1;transform:none}}
+.detail-list{display:grid;gap:10px}
+.detail-row{display:flex;justify-content:space-between;gap:10px;padding:9px 12px;background:var(--bg2);border-radius:8px;font-size:.86rem}
+.detail-row span:first-child{color:var(--muted)}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:16px}
+.kv-item{background:var(--bg2);border-radius:10px;padding:12px}
+.kv-item small{color:var(--muted);display:block;margin-bottom:4px}
+.kv-item strong{font-size:1.1rem}
+
+/* ============================================================
+   CSS — RESPONSIVE
+   ============================================================ */
+@media (max-width:900px){.grid-2{grid-template-columns:1fr}}
+@media (max-width:760px){
+  .sidebar{transform:translateX(-100%)}
+  .sidebar.open{transform:none;box-shadow:0 0 60px rgba(0,0,0,.6)}
+  .main{margin-left:0;padding:18px 14px}
+  .menu-toggle{display:inline-flex}
+}
+</style>
+</head>
+<body>
+<!-- ============================================================
+     HTML — ESTRUCTURA DE LA APLICACIÓN
+     ============================================================ -->
+<div class="app">
+
+  <!-- ==================== MENÚ LATERAL ==================== -->
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-logo">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 12h8M12 8v8"/></svg>
+      </div>
+      <h1 id="brandName">FRP Admin<small>Gestión de clientes y pagos</small></h1>
+    </div>
+    <button class="nav-btn active" data-section="dashboard">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>
+      Dashboard
+    </button>
+    <button class="nav-btn" data-section="clientes">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      Clientes
+    </button>
+    <button class="nav-btn" data-section="pagos">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+      Pagos
+    </button>
+    <button class="nav-btn" data-section="historial">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      Historial de pagos
+    </button>
+    <button class="nav-btn" data-section="reportes">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+      Reportes
+    </button>
+    <button class="nav-btn" data-section="configuracion">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      Configuración
+    </button>
+    <div class="sidebar-foot">v1.0 — Datos locales (LocalStorage)</div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div style="display:flex;align-items:center;gap:12px">
+        <button class="menu-toggle" id="menuToggle" aria-label="Abrir menú">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+        <div>
+          <h2 id="sectionTitle">Dashboard</h2>
+          <p id="sectionSubtitle">Resumen general del negocio</p>
+        </div>
+      </div>
+      <span class="badge b-blue" id="todayBadge"></span>
+    </div>
+
+    <!-- ==================== SECCIÓN: DASHBOARD ==================== -->
+    <section class="section active" id="sec-dashboard">
+      <div class="cards">
+        <div class="card">
+          <div class="card-icon icon-blue">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          </div>
+          <div><h3>Total clientes</h3><div class="value" id="statTotalClientes">0</div><div class="sub" id="statSubClientes">Sin registros</div></div>
+        </div>
+        <div class="card">
+          <div class="card-icon icon-green">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+          </div>
+          <div><h3>Clientes activos</h3><div class="value" id="statActivos">0</div><div class="sub" id="statSubActivos">Sin registros</div></div>
+        </div>
+        <div class="card">
+          <div class="card-icon icon-purple">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+          </div>
+          <div><h3>Ingresos del mes</h3><div class="value" id="statIngresosMes">$0</div><div class="sub" id="statSubIngresos">Mes actual</div></div>
+        </div>
+        <div class="card">
+          <div class="card-icon icon-amber">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          </div>
+          <div><h3>Pagos pendientes</h3><div class="value" id="statPendientes">0</div><div class="sub" id="statSubPendientes">Sin registros</div></div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="panel">
+          <div class="panel-head">
+            <h3>Ingresos de los últimos 6 meses</h3>
+            <span class="badge b-blue" id="chartTotalBadge">—</span>
+          </div>
+          <div class="chart-wrap" id="chartIngresos"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>Actividad reciente</h3></div>
+          <div id="actividadReciente"><div class="empty">Sin actividad registrada.</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SECCIÓN: CLIENTES ==================== -->
+    <section class="section" id="sec-clientes">
+      <div class="panel">
+        <div class="panel-head">
+          <div class="toolbar" style="flex:1">
+            <div class="search-box">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input type="text" id="searchClientes" placeholder="Buscar por nombre, teléfono o dirección...">
+            </div>
+            <select id="filterEstadoClientes" style="background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;color:var(--text);font-size:.88rem">
+              <option value="">Todos los estados</option>
+              <option value="activo">Activos</option>
+              <option value="inactivo">Inactivos</option>
+            </select>
+          </div>
+          <button class="btn btn-primary" id="btnNuevoCliente">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Nuevo cliente
+          </button>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr><th>Nombre</th><th>Teléfono</th><th>Dirección</th><th>Registro</th><th>Estado</th><th>Pagos</th><th>Acciones</th></tr>
+            </thead>
+            <tbody id="tbodyClientes"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SECCIÓN: PAGOS ==================== -->
+    <section class="section" id="sec-pagos">
+      <div class="panel">
+        <div class="panel-head">
+          <h3>Registrar nuevo pago</h3>
+          <span class="badge b-blue" id="badgePagosHoy">—</span>
+        </div>
+        <form id="formPago" novalidate>
+          <input type="hidden" id="pagoId">
+          <div class="form-grid">
+            <div class="field">
+              <label for="pagoCliente">Cliente *</label>
+              <select id="pagoCliente"><option value="">Seleccione un cliente...</option></select>
+              <span class="err" id="errPagoCliente"></span>
+            </div>
+            <div class="field">
+              <label for="pagoMonto">Monto *</label>
+              <input type="number" id="pagoMonto" min="0.01" step="0.01" placeholder="0.00">
+              <span class="err" id="errPagoMonto"></span>
+            </div>
+            <div class="field">
+              <label for="pagoFecha">Fecha *</label>
+              <input type="date" id="pagoFecha">
+              <span class="err" id="errPagoFecha"></span>
+            </div>
+            <div class="field">
+              <label for="pagoConcepto">Concepto *</label>
+              <input type="text" id="pagoConcepto" maxlength="120" placeholder="Ej. Mensualidad, depósito...">
+              <span class="err" id="errPagoConcepto"></span>
+            </div>
+            <div class="field">
+              <label for="pagoEstado">Estado</label>
+              <select id="pagoEstado">
+                <option value="pagado">Pagado</option>
+                <option value="pendiente">Pendiente</option>
+                <option value="cancelado">Cancelado</option>
+              </select>
+              <span class="err"></span>
+            </div>
+          </div>
+          <div style="display:flex;gap:10px;margin-top:16px">
+            <button type="submit" class="btn btn-green" id="btnGuardarPago">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+              Guardar pago
+            </button>
+            <button type="button" class="btn btn-ghost" id="btnCancelarEdicionPago" style="display:none">Cancelar edición</button>
+          </div>
+        </form>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h3>Pagos registrados</h3><span class="badge b-blue" id="badgeTotalPagos">—</span></div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr><th>Cliente</th><th>Monto</th><th>Fecha</th><th>Concepto</th><th>Estado</th><th>Acciones</th></tr>
+            </thead>
+            <tbody id="tbodyPagos"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SECCIÓN: HISTORIAL ==================== -->
+    <section class="section" id="sec-historial">
+      <div class="panel">
+        <div class="panel-head"><h3>Filtros</h3></div>
+        <div class="filters">
+          <div class="field">
+            <label for="histCliente">Cliente</label>
+            <select id="histCliente"><option value="">Todos</option></select>
+          </div>
+          <div class="field">
+            <label for="histDesde">Desde</label>
+            <input type="date" id="histDesde">
+          </div>
+          <div class="field">
+            <label for="histHasta">Hasta</label>
+            <input type="date" id="histHasta">
+          </div>
+          <div class="field">
+            <label for="histEstado">Estado</label>
+            <select id="histEstado">
+              <option value="">Todos</option>
+              <option value="pagado">Pagado</option>
+              <option value="pendiente">Pendiente</option>
+              <option value="cancelado">Cancelado</option>
+            </select>
+          </div>
+          <button class="btn btn-ghost" id="btnLimpiarFiltros">Limpiar</button>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-head">
+          <h3>Historial de pagos</h3>
+          <div class="toolbar">
+            <span class="badge b-blue" id="badgeHistCount">—</span>
+            <span class="badge b-green" id="badgeHistTotal">$0</span>
+            <button class="btn btn-ghost btn-sm" id="btnExportarHistorialCSV">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              Exportar CSV
+            </button>
+          </div>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr><th>Fecha</th><th>Cliente</th><th>Monto</th><th>Concepto</th><th>Estado</th><th>Acciones</th></tr>
+            </thead>
+            <tbody id="tbodyHistorial"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SECCIÓN: REPORTES ==================== -->
+    <section class="section" id="sec-reportes">
+      <div class="kv" id="reporteKpis"></div>
+      <div class="panel">
+        <div class="panel-head">
+          <h3>Ingresos mensuales (todos los registros)</h3>
+          <button class="btn btn-ghost btn-sm" id="btnExportarReporteCSV">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Exportar CSV
+          </button>
+        </div>
+        <div class="chart-wrap" id="chartReporte"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h3>Resumen por cliente</h3></div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr><th>Cliente</th><th>Estado</th><th>Pagos</th><th>Total pagado</th><th>Pendiente</th><th>Último pago</th></tr>
+            </thead>
+            <tbody id="tbodyReporteClientes"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SECCIÓN: CONFIGURACIÓN ==================== -->
+    <section class="section" id="sec-configuracion">
+      <div class="panel">
+        <div class="panel-head"><h3>Nombre de la aplicación</h3></div>
+        <div class="form-grid" style="max-width:480px">
+          <div class="field">
+            <label for="cfgNombreApp">Nombre mostrado en el menú</label>
+            <input type="text" id="cfgNombreApp" maxlength="40" placeholder="FRP Admin">
+            <span class="err" id="errCfgNombre"></span>
+          </div>
+        </div>
+        <div style="margin-top:14px"><button class="btn btn-primary" id="btnGuardarConfig">Guardar nombre</button></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h3>Respaldo y restauración</h3></div>
+        <p style="color:var(--muted);font-size:.85rem;margin-bottom:14px">Exporta todos tus datos a un archivo JSON para guardarlos como respaldo, o restaura desde un archivo de respaldo anterior. También puedes eliminar todos los datos de esta aplicación.</p>
+        <div class="toolbar">
+          <button class="btn btn-primary" id="btnExportarBackup">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Exportar respaldo (JSON)
+          </button>
+          <button class="btn btn-ghost" id="btnImportarBackup">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            Importar respaldo
+          </button>
+          <input type="file" id="fileImportar" accept=".json,application/json" style="display:none">
+          <button class="btn btn-red" id="btnBorrarTodo">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+            Eliminar todos los datos
+          </button>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h3>Información</h3></div>
+        <div class="kv" id="infoAlmacenamiento"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- ==================== MODALES ==================== -->
+<div class="modal-overlay" id="modalCliente">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="modalClienteTitulo">Nuevo cliente</h3>
+      <button class="modal-close" data-close="modalCliente" aria-label="Cerrar">&times;</button>
+    </div>
+    <form id="formCliente" novalidate>
+      <div class="modal-body">
+        <input type="hidden" id="cliId">
+        <div class="form-grid">
+          <div class="field">
+            <label for="cliNombre">Nombre completo *</label>
+            <input type="text" id="cliNombre" maxlength="100" placeholder="Ej. María Fernanda López">
+            <span class="err" id="errCliNombre"></span>
+          </div>
+          <div class="field">
+            <label for="cliTelefono">Teléfono *</label>
+            <input type="tel" id="cliTelefono" maxlength="20" placeholder="Ej. 555-123-4567">
+            <span class="err" id="errCliTelefono"></span>
+          </div>
+          <div class="field" style="grid-column:1/-1">
+            <label for="cliDireccion">Dirección *</label>
+            <input type="text" id="cliDireccion" maxlength="200" placeholder="Calle, número, ciudad...">
+            <span class="err" id="errCliDireccion"></span>
+          </div>
+          <div class="field">
+            <label for="cliFecha">Fecha de registro</label>
+            <input type="date" id="cliFecha">
+            <span class="err" id="errCliFecha"></span>
+          </div>
+          <div class="field">
+            <label for="cliEstado">Estado</label>
+            <select id="cliEstado">
+              <option value="activo">Activo</option>
+              <option value="inactivo">Inactivo</option>
+            </select>
+            <span class="err"></span>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-ghost" data-close="modalCliente">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Guardar cliente</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalDetalle">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="modalDetalleTitulo">Detalle</h3>
+      <button class="modal-close" data-close="modalDetalle" aria-label="Cerrar">&times;</button>
+    </div>
+    <div class="modal-body" id="modalDetalleBody"></div>
+    <div class="modal-foot">
+      <button type="button" class="btn btn-ghost" data-close="modalDetalle">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalConfirmar">
+  <div class="modal" style="max-width:420px">
+    <div class="modal-head">
+      <h3 id="modalConfirmarTitulo">Confirmar</h3>
+      <button class="modal-close" data-close="modalConfirmar" aria-label="Cerrar">&times;</button>
+    </div>
+    <div class="modal-body"><p id="modalConfirmarTexto" style="font-size:.9rem;color:var(--muted);line-height:1.5"></p></div>
+    <div class="modal-foot">
+      <button type="button" class="btn btn-ghost" data-close="modalConfirmar">Cancelar</button>
+      <button type="button" class="btn btn-red" id="btnConfirmarAceptar">Eliminar</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" aria-live="polite"></div>
+
+<!-- ============================================================
+     JAVASCRIPT — APLICACIÓN
+     ============================================================ -->
+<script>
+'use strict';
+/* ============================================================
+   JS — 1. ESTADO Y PERSISTENCIA (LocalStorage)
+   ============================================================ */
+const LS_KEYS = { clientes: 'frp_clientes', pagos: 'frp_pagos', config: 'frp_config' };
+let state = { clientes: [], pagos: [], config: {} };
+
+function loadState() {
+  try {
+    const rawC = localStorage.getItem(LS_KEYS.clientes);
+    const rawP = localStorage.getItem(LS_KEYS.pagos);
+    const rawCfg = localStorage.getItem(LS_KEYS.config);
+    state.clientes = rawC ? JSON.parse(rawC) : [];
+    state.pagos = rawP ? JSON.parse(rawP) : [];
+    state.config = rawCfg ? JSON.parse(rawCfg) : {};
+    if (!Array.isArray(state.clientes)) state.clientes = [];
+    if (!Array.isArray(state.pagos)) state.pagos = [];
+  } catch (e) {
+    console.error('Error al cargar datos:', e);
+    toast('No se pudieron cargar los datos guardados.', 'error');
+  }
+}
+function saveClientes() { persist(LS_KEYS.clientes, state.clientes); }
+function savePagos() { persist(LS_KEYS.pagos, state.pagos); }
+function saveConfig() { persist(LS_KEYS.config, state.config); }
+function persist(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); }
+  catch (e) { console.error('Error al guardar:', e); toast('Error al guardar en el almacenamiento.', 'error'); }
+}
+function uid() {
+  return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 9);
+}
+
+/* ============================================================
+   JS — 2. UTILIDADES
+   ============================================================ */
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function fmtMoney(n) {
+  return '$' + Number(n || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+function fmtDate(iso) {
+  if (!iso) return '—';
+  const [y, m, d] = iso.split('-').map(Number);
+  if (!y || !m || !d) return esc(iso);
+  return d + '/' + String(m).padStart(2, '0') + '/' + y;
+}
+function todayISO() {
+  const t = new Date();
+  return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0');
+}
+function toast(msg, type) {
+  const el = document.createElement('div');
+  el.className = 'toast ' + (type || 'info');
+  el.textContent = msg;
+  document.getElementById('toast').appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .3s'; setTimeout(() => el.remove(), 320); }, 3000);
+}
+function monthKey(iso) { return (iso || '').slice(0, 7); }
+const MESES_CORTOS = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+function monthLabel(key) {
+  const p = key.split('-').map(Number);
+  return MESES_CORTOS[p[1] - 1] + ' ' + String(p[0]).slice(2);
+}
+function getPagoCliente(pago) { return state.clientes.find(c => c.id === pago.clienteId); }
+function estadoPagoBadge(est) {
+  const map = { pagado: ['b-green', 'Pagado'], pendiente: ['b-amber', 'Pendiente'], cancelado: ['b-red', 'Cancelado'] };
+  const m = map[est] || ['b-blue', est];
+  return '<span class="badge ' + m[0] + '">' + m[1] + '</span>';
+}
+function setErr(id, msg) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = msg || '';
+  const input = el ? el.previousElementSibling : null;
+  if (input && input.classList) input.classList.toggle('invalid', !!msg);
+}
+
+/* ============================================================
+   JS — 3. NAVEGACIÓN (SPA sin recargar)
+   ============================================================ */
+const SECTION_META = {
+  dashboard: ['Dashboard', 'Resumen general del negocio'],
+  clientes: ['Clientes', 'Registro y administración de clientes'],
+  pagos: ['Pagos', 'Registrar, editar y consultar pagos'],
+  historial: ['Historial de pagos', 'Consulta histórica con filtros'],
+  reportes: ['Reportes', 'Estadísticas y exportación de datos'],
+  configuracion: ['Configuración', 'Preferencias y respaldo de datos']
+};
+function showSection(name) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.section === name));
+  const sec = document.getElementById('sec-' + name);
+  if (sec) sec.classList.add('active');
+  const meta = SECTION_META[name] || ['', ''];
+  document.getElementById('sectionTitle').textContent = meta[0];
+  document.getElementById('sectionSubtitle').textContent = meta[1];
+  document.getElementById('sidebar').classList.remove('open');
+  renderAll();
+}
+document.querySelectorAll('.nav-btn').forEach(btn => {
+  btn.addEventListener('click', () => showSection(btn.dataset.section));
+});
+document.getElementById('menuToggle').addEventListener('click', () => {
+  document.getElementById('sidebar').classList.toggle('open');
+});
+
+/* ============================================================
+   JS — 4. MODALES Y CONFIRMACIÓN
+   ============================================================ */
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+document.querySelectorAll('[data-close]').forEach(btn => {
+  btn.addEventListener('click', () => closeModal(btn.dataset.close));
+});
+document.querySelectorAll('.modal-overlay').forEach(ov => {
+  ov.addEventListener('click', e => { if (e.target === ov) ov.classList.remove('open'); });
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') document.querySelectorAll('.modal-overlay.open').forEach(m => m.classList.remove('open'));
+});
+let confirmAction = null;
+function askConfirm(title, text, onYes) {
+  document.getElementById('modalConfirmarTitulo').textContent = title;
+  document.getElementById('modalConfirmarTexto').textContent = text;
+  confirmAction = onYes;
+  openModal('modalConfirmar');
+}
+document.getElementById('btnConfirmarAceptar').addEventListener('click', () => {
+  closeModal('modalConfirmar');
+  if (typeof confirmAction === 'function') { const fn = confirmAction; confirmAction = null; fn(); }
+});
+
+/* ============================================================
+   JS — 5. DASHBOARD (cálculos con datos reales)
+   ============================================================ */
+function calcularEstadisticas() {
+  const total = state.clientes.length;
+  const activos = state.clientes.filter(c => c.estado === 'activo').length;
+  const mesActual = todayISO().slice(0, 7);
+  const pagosMes = state.pagos.filter(p => monthKey(p.fecha) === mesActual && p.estado === 'pagado');
+  const ingresosMes = pagosMes.reduce((s, p) => s + p.monto, 0);
+  const pendientes = state.pagos.filter(p => p.estado === 'pendiente');
+  return { total, activos, ingresosMes, cantPagosMes: pagosMes.length, pendientes };
+}
+function ultimosSeisMeses() {
+  // Devuelve claves YYYY-MM de los últimos 6 meses terminando en el actual
+  const keys = [];
+  const now = new Date();
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    keys.push(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'));
+  }
+  return keys;
+}
+function ingresosPorMes(keys) {
+  const map = {};
+  keys.forEach(k => map[k] = 0);
+  state.pagos.forEach(p => {
+    const k = monthKey(p.fecha);
+    if (p.estado === 'pagado' && k in map) map[k] += p.monto;
+  });
+  return keys.map(k => ({ key: k, total: map[k] }));
+}
+function renderGraficoSVG(containerId, datos, color) {
+  const cont = document.getElementById(containerId);
+  const max = Math.max(...datos.map(d => d.total), 1);
+  const W = 640, H = 240, padL = 55, padB = 30, padT = 16;
+  const plotW = W - padL - 10, plotH = H - padT - padB;
+  const bw = plotW / datos.length;
+  let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" style="min-width:420px" role="img" aria-label="Gráfico de ingresos mensuales">';
+  // Líneas guía y etiquetas Y
+  for (let i = 0; i <= 4; i++) {
+    const y = padT + plotH - (plotH * i / 4);
+    const val = max * i / 4;
+    svg += '<line x1="' + padL + '" y1="' + y + '" x2="' + (W - 10) + '" y2="' + y + '" stroke="#22345c" stroke-width="1" stroke-dasharray="' + (i === 0 ? '0' : '4 4') + '"/>';
+    svg += '<text x="' + (padL - 8) + '" y="' + (y + 4) + '" text-anchor="end" font-size="10" fill="#8ea3c7">' + (val >= 1000 ? '$' + Math.round(val / 1000) + 'k' : '$' + Math.round(val)) + '</text>';
+  }
+  datos.forEach((d, i) => {
+    const h = d.total > 0 ? Math.max((d.total / max) * plotH, 3) : 0;
+    const x = padL + i * bw + bw * 0.2;
+    const w = bw * 0.6;
+    const y = padT + plotH - h;
+    svg += '<rect class="bar" x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="6" fill="' + color + '"><title>' + monthLabel(d.key) + ': ' + fmtMoney(d.total) + '</title></rect>';
+    if (d.total > 0) svg += '<text x="' + (x + w / 2) + '" y="' + (y - 6) + '" text-anchor="middle" font-size="10" fill="#e6edf9">' + fmtMoney(d.total) + '</text>';
+    svg += '<text x="' + (padL + i * bw + bw / 2) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="11" fill="#8ea3c7">' + monthLabel(d.key) + '</text>';
+  });
+  svg += '</svg>';
+  cont.innerHTML = svg;
+}
+function renderDashboard() {
+  const st = calcularEstadisticas();
+  document.getElementById('statTotalClientes').textContent = st.total;
+  document.getElementById('statSubClientes').textContent = state.clientes.length ? st.total + ' registrados' : 'Aún no hay clientes';
+  document.getElementById('statActivos').textContent = st.activos;
+  document.getElementById('statSubActivos').textContent = st.total ? Math.round(st.activos / st.total * 100) + '% del total activos' : 'Sin registros';
+  document.getElementById('statIngresosMes').textContent = fmtMoney(st.ingresosMes);
+  document.getElementById('statSubIngresos').textContent = st.cantPagosMes + ' pago(s) cobrado(s) este mes';
+  document.getElementById('statPendientes').textContent = st.pendientes.length;
+  const montoPend = st.pendientes.reduce((s, p) => s + p.monto, 0);
+  document.getElementById('statSubPendientes').textContent = st.pendientes.length ? fmtMoney(montoPend) + ' por cobrar' : 'Todo al corriente';
+  const datos = ingresosPorMes(ultimosSeisMeses());
+  renderGraficoSVG('chartIngresos', datos, '#3b82f6');
+  const total6 = datos.reduce((s, d) => s + d.total, 0);
+  document.getElementById('chartTotalBadge').textContent = 'Total 6 meses: ' + fmtMoney(total6);
+  // Actividad reciente: últimos 8 eventos (pagos y clientes)
+  const eventos = [];
+  state.pagos.forEach(p => {
+    const c = getPagoCliente(p);
+    eventos.push({ fecha: p.fecha, orden: 2, html: 'Pago de <strong>' + esc(fmtMoney(p.monto)) + '</strong> — ' + esc(c ? c.nombre : 'Cliente eliminado') + ' <small>(' + esc(p.concepto) + ')</small>', color: p.estado === 'pagado' ? 'var(--green)' : p.estado === 'pendiente' ? 'var(--amber)' : 'var(--red)' });
+  });
+  state.clientes.forEach(c => {
+    eventos.push({ fecha: c.fechaRegistro, orden: 1, html: 'Cliente registrado: <strong>' + esc(c.nombre) + '</strong>', color: 'var(--accent2)' });
+  });
+  eventos.sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '') || b.orden - a.orden);
+  const act = document.getElementById('actividadReciente');
+  if (!eventos.length) {
+    act.innerHTML = '<div class="empty">Sin actividad registrada todavía.<br>Agrega clientes y pagos para ver la actividad aquí.</div>';
+    return;
+  }
+  act.innerHTML = eventos.slice(0, 8).map(e =>
+    '<div class="activity-item"><span class="act-dot" style="background:' + e.color + '"></span><div><p>' + e.html + '</p><small>' + fmtDate(e.fecha) + '</small></div></div>'
+  ).join('');
+}
+
+/* ============================================================
+   JS — 6. GESTIÓN DE CLIENTES
+   ============================================================ */
+function clienteTieneDuplicado(nombre, telefono, idActual) {
+  const n = nombre.trim().toLowerCase();
+  const tel = telefono.replace(/\D/g, '');
+  return state.clientes.some(c => {
+    if (c.id === idActual) return false;
+    if (c.nombre.trim().toLowerCase() === n) return true;
+    return tel.length > 0 && c.telefono.replace(/\D/g, '') === tel;
+  });
+}
+function renderClientes() {
+  const q = document.getElementById('searchClientes').value.trim().toLowerCase();
+  const filtroEstado = document.getElementById('filterEstadoClientes').value;
+  let lista = state.clientes.slice().sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  if (q) lista = lista.filter(c =>
+    c.nombre.toLowerCase().includes(q) ||
+    c.telefono.toLowerCase().includes(q) ||
+    c.direccion.toLowerCase().includes(q)
+  );
+  if (filtroEstado) lista = lista.filter(c => c.estado === filtroEstado);
+  const tbody = document.getElementById('tbodyClientes');
+  if (!lista.length) {
+    tbody.innerHTML = '<tr><td colspan="7"><div class="empty">' +
+      (state.clientes.length ? 'No se encontraron clientes con esos criterios.' : 'No hay clientes registrados. Haz clic en "Nuevo cliente" para comenzar.') +
+      '</div></td></tr>';
+    return;
+  }
+  const ICON = {
+    ver: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>',
+    editar: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>',
+    estado: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>',
+    eliminar: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>'
+  };
+  tbody.innerHTML = lista.map(c => {
+    const pagos = state.pagos.filter(p => p.clienteId === c.id);
+    const totalPagado = pagos.filter(p => p.estado === 'pagado').reduce((s, p) => s + p.monto, 0);
+    const badge = c.estado === 'activo' ? '<span class="badge b-green">Activo</span>' : '<span class="badge b-red">Inactivo</span>';
+    return '<tr>' +
+      '<td><strong>' + esc(c.nombre) + '</strong></td>' +
+      '<td>' + esc(c.telefono) + '</td>' +
+      '<td>' + esc(c.direccion) + '</td>' +
+      '<td>' + fmtDate(c.fechaRegistro) + '</td>' +
+      '<td>' + badge + '</td>' +
+      '<td>' + pagos.length + ' (' + esc(fmtMoney(totalPagado)) + ')</td>' +
+      '<td><div class="actions-cell">' +
+        '<button class="icon-btn" data-cli-accion="ver" data-id="' + c.id + '" title="Ver información">' + ICON.ver + '</button>' +
+        '<button class="icon-btn" data-cli-accion="editar" data-id="' + c.id + '" title="Editar">' + ICON.editar + '</button>' +
+        '<button class="icon-btn warn" data-cli-accion="estado" data-id="' + c.id + '" title="' + (c.estado === 'activo' ? 'Desactivar' : 'Activar') + '">' + ICON.estado + '</button>' +
+        '<button class="icon-btn danger" data-cli-accion="eliminar" data-id="' + c.id + '" title="Eliminar">' + ICON.eliminar + '</button>' +
+      '</div></td></tr>';
+  }).join('');
+}
+document.getElementById('searchClientes').addEventListener('input', renderClientes);
+document.getElementById('filterEstadoClientes').addEventListener('change', renderClientes);
+
+function abrirFormCliente(cliente) {
+  const form = document.getElementById('formCliente');
+  form.reset();
+  ['errCliNombre', 'errCliTelefono', 'errCliDireccion', 'errCliFecha'].forEach(id => setErr(id, ''));
+  document.getElementById('cliId').value = cliente ? cliente.id : '';
+  document.getElementById('modalClienteTitulo').textContent = cliente ? 'Editar cliente' : 'Nuevo cliente';
+  if (cliente) {
+    document.getElementById('cliNombre').value = cliente.nombre;
+    document.getElementById('cliTelefono').value = cliente.telefono;
+    document.getElementById('cliDireccion').value = cliente.direccion;
+    document.getElementById('cliFecha').value = cliente.fechaRegistro;
+    document.getElementById('cliEstado').value = cliente.estado;
+  } else {
+    document.getElementById('cliFecha').value = todayISO();
+    document.getElementById('cliEstado').value = 'activo';
+  }
+  openModal('modalCliente');
+  document.getElementById('cliNombre').focus();
+}
+document.getElementById('btnNuevoCliente').addEventListener('click', () => abrirFormCliente(null));
+
+document.getElementById('formCliente').addEventListener('submit', e => {
+  e.preventDefault();
+  const id = document.getElementById('cliId').value;
+  const nombre = document.getElementById('cliNombre').value.trim();
+  const telefono = document.getElementById('cliTelefono').value.trim();
+  const direccion = document.getElementById('cliDireccion').value.trim();
+  const fecha = document.getElementById('cliFecha').value;
+  const estado = document.getElementById('cliEstado').value;
+  let ok = true;
+  setErr('errCliNombre', ''); setErr('errCliTelefono', ''); setErr('errCliDireccion', ''); setErr('errCliFecha', '');
+  if (nombre.length < 3) { setErr('errCliNombre', 'El nombre debe tener al menos 3 caracteres.'); ok = false; }
+  if (!/^[\d\s()+\-]{7,20}$/.test(telefono)) { setErr('errCliTelefono', 'Teléfono inválido (7 a 20 caracteres).'); ok = false; }
+  if (direccion.length < 5) { setErr('errCliDireccion', 'La dirección debe tener al menos 5 caracteres.'); ok = false; }
+  if (fecha && fecha > todayISO()) { setErr('errCliFecha', 'La fecha de registro no puede ser futura.'); ok = false; }
+  if (ok && clienteTieneDuplicado(nombre, telefono, id)) {
+    setErr('errCliNombre', 'Ya existe un cliente con ese nombre o teléfono.');
+    ok = false;
+  }
+  if (!ok) return;
+  if (id) {
+    const c = state.clientes.find(x => x.id === id);
+    if (!c) { toast('El cliente ya no existe.', 'error'); renderAll(); return; }
+    Object.assign(c, { nombre, telefono, direccion, fechaRegistro: fecha || c.fechaRegistro, estado });
+    toast('Cliente actualizado correctamente.', 'success');
+  } else {
+    state.clientes.push({ id: uid(), nombre, telefono, direccion, fechaRegistro: fecha || todayISO(), estado, creadoEn: Date.now() });
+    toast('Cliente registrado correctamente.', 'success');
+  }
+  saveClientes();
+  closeModal('modalCliente');
+  renderAll();
+});
+
+// Delegación de eventos para acciones sobre clientes
+document.getElementById('tbodyClientes').addEventListener('click', e => {
+  const btn = e.target.closest('[data-cli-accion]');
+  if (!btn) return;
+  const accion = btn.dataset.cliAccion;
+  const cli = state.clientes.find(c => c.id === btn.dataset.id);
+  if (!cli) { toast('El cliente ya no existe.', 'error'); renderAll(); return; }
+  if (accion === 'editar') abrirFormCliente(cli);
+  if (accion === 'ver') verDetalleCliente(cli);
+  if (accion === 'estado') {
+    cli.estado = cli.estado === 'activo' ? 'inactivo' : 'activo';
+    saveClientes();
+    toast('Cliente ' + (cli.estado === 'activo' ? 'activado' : 'desactivado') + '.', 'success');
+    renderAll();
+  }
+  if (accion === 'eliminar') {
+    const cantPagos = state.pagos.filter(p => p.clienteId === cli.id).length;
+    askConfirm('Eliminar cliente',
+      '¿Seguro que deseas eliminar a "' + cli.nombre + '"?' + (cantPagos ? ' Se eliminarán también sus ' + cantPagos + ' pago(s) registrados.' : '') + ' Esta acción no se puede deshacer.',
+      () => {
+        state.clientes = state.clientes.filter(c => c.id !== cli.id);
+        state.pagos = state.pagos.filter(p => p.clienteId !== cli.id);
+        saveClientes(); savePagos();
+        toast('Cliente y sus pagos eliminados.', 'success');
+        renderAll();
+      });
+  }
+});
+
+function verDetalleCliente(cli) {
+  const pagos = state.pagos.filter(p => p.clienteId === cli.id).sort((a, b) => b.fecha.localeCompare(a.fecha));
+  const pagado = pagos.filter(p => p.estado === 'pagado').reduce((s, p) => s + p.monto, 0);
+  const pendiente = pagos.filter(p => p.estado === 'pendiente').reduce((s, p) => s + p.monto, 0);
+  document.getElementById('modalDetalleTitulo').textContent = 'Cliente: ' + cli.nombre;
+  let html = '<div class="detail-list">' +
+    '<div class="detail-row"><span>Teléfono</span><span>' + esc(cli.telefono) + '</span></div>' +
+    '<div class="detail-row"><span>Dirección</span><span>' + esc(cli.direccion) + '</span></div>' +
+    '<div class="detail-row"><span>Fecha de registro</span><span>' + fmtDate(cli.fechaRegistro) + '</span></div>' +
+    '<div class="detail-row"><span>Estado</span><span>' + (cli.estado === 'activo' ? '<span class="badge b-green">Activo</span>' : '<span class="badge b-red">Inactivo</span>') + '</span></div>' +
+    '<div class="detail-row"><span>Total pagado</span><span class="amount">' + esc(fmtMoney(pagado)) + '</span></div>' +
+    '<div class="detail-row"><span>Saldo pendiente</span><span>' + esc(fmtMoney(pendiente)) + '</span></div>' +
+    '</div>';
+  html += '<h4 style="margin:16px 0 8px;font-size:.9rem">Pagos del cliente</h4>';
+  if (!pagos.length) html += '<div class="empty">Este cliente no tiene pagos registrados.</div>';
+  else html += '<div class="table-scroll"><table><thead><tr><th>Fecha</th><th>Monto</th><th>Concepto</th><th>Estado</th></tr></thead><tbody>' +
+    pagos.map(p => '<tr><td>' + fmtDate(p.fecha) + '</td><td class="amount">' + esc(fmtMoney(p.monto)) + '</td><td>' + esc(p.concepto) + '</td><td>' + estadoPagoBadge(p.estado) + '</td></tr>').join('') +
+    '</tbody></table></div>';
+  document.getElementById('modalDetalleBody').innerHTML = html;
+  openModal('modalDetalle');
+}
+
+/* ============================================================
+   JS — 7. GESTIÓN DE PAGOS
+   ============================================================ */
+function llenarSelectClientes() {
+  const sel = document.getElementById('pagoCliente');
+  const selHist = document.getElementById('histCliente');
+  const valorPago = sel.value, valorHist = selHist.value;
+  const opciones = state.clientes.slice().sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  sel.innerHTML = '<option value="">Seleccione un cliente...</option>' +
+    opciones.map(c => '<option value="' + c.id + '">' + esc(c.nombre) + (c.estado === 'inactivo' ? ' (inactivo)' : '') + '</option>').join('');
+  selHist.innerHTML = '<option value="">Todos</option>' +
+    opciones.map(c => '<option value="' + c.id + '">' + esc(c.nombre) + '</option>').join('');
+  sel.value = opciones.some(o => o.id === valorPago) ? valorPago : '';
+  selHist.value = opciones.some(o => o.id === valorHist) ? valorHist : '';
+}
+function pagoTieneDuplicado(pago) {
+  // Evita pagos idénticos: mismo cliente, monto, fecha y concepto
+  return state.pagos.some(p =>
+    p.id !== pago.id &&
+    p.clienteId === pago.clienteId &&
+    p.fecha === pago.fecha &&
+    Math.abs(p.monto - pago.monto) < 0.005 &&
+    p.concepto.trim().toLowerCase() === pago.concepto.trim().toLowerCase()
+  );
+}
+function resetFormPago() {
+  document.getElementById('pagoId').value = '';
+  document.getElementById('formPago').reset();
+  document.getElementById('pagoFecha').value = todayISO();
+  ['errPagoCliente', 'errPagoMonto', 'errPagoFecha', 'errPagoConcepto'].forEach(id => setErr(id, ''));
+  document.getElementById('btnCancelarEdicionPago').style.display = 'none';
+}
+document.getElementById('btnCancelarEdicionPago').addEventListener('click', resetFormPago);
+
+document.getElementById('formPago').addEventListener('submit', e => {
+  e.preventDefault();
+  const id = document.getElementById('pagoId').value;
+  const clienteId = document.getElementById('pagoCliente').value;
+  const monto = parseFloat(document.getElementById('pagoMonto').value);
+  const fecha = document.getElementById('pagoFecha').value;
+  const concepto = document.getElementById('pagoConcepto').value.trim();
+  const estado = document.getElementById('pagoEstado').value;
+  let ok = true;
+  setErr('errPagoCliente', ''); setErr('errPagoMonto', ''); setErr('errPagoFecha', ''); setErr('errPagoConcepto', '');
+  if (!clienteId) { setErr('errPagoCliente', 'Selecciona un cliente.'); ok = false; }
+  if (!isFinite(monto) || monto <= 0) { setErr('errPagoMonto', 'El monto debe ser mayor que cero.'); ok = false; }
+  if (!fecha) { setErr('errPagoFecha', 'Indica la fecha del pago.'); ok = false; }
+  if (concepto.length < 3) { setErr('errPagoConcepto', 'El concepto debe tener al menos 3 caracteres.'); ok = false; }
+  const candidato = { id: id || 'nuevo', clienteId, monto: isFinite(monto) ? monto : 0, fecha, concepto };
+  if (ok && pagoTieneDuplicado(candidato)) {
+    setErr('errPagoConcepto', 'Ya existe un pago idéntico (mismo cliente, fecha, monto y concepto).');
+    ok = false;
+  }
+  if (!ok) return;
+  if (id) {
+    const p = state.pagos.find(x => x.id === id);
+    if (!p) { toast('El pago ya no existe.', 'error'); resetFormPago(); renderAll(); return; }
+    Object.assign(p, { clienteId, monto, fecha, concepto, estado, editadoEn: Date.now() });
+    toast('Pago actualizado correctamente.', 'success');
+  } else {
+    state.pagos.push({ id: uid(), clienteId, monto, fecha, concepto, estado, creadoEn: Date.now() });
+    toast('Pago registrado correctamente.', 'success');
+  }
+  savePagos();
+  resetFormPago();
+  renderAll();
+});
+
+function renderPagos() {
+  const hoy = todayISO();
+  const pagosHoy = state.pagos.filter(p => p.fecha === hoy);
+  const totalHoy = pagosHoy.filter(p => p.estado === 'pagado').reduce((s, p) => s + p.monto, 0);
+  document.getElementById('badgePagosHoy').textContent = 'Hoy: ' + pagosHoy.length + ' registro(s) — ' + fmtMoney(totalHoy);
+  document.getElementById('badgeTotalPagos').textContent = state.pagos.length + ' pagos en total';
+  const tbody = document.getElementById('tbodyPagos');
+  const lista = state.pagos.slice().sort((a, b) => b.fecha.localeCompare(a.fecha) || (b.creadoEn || 0) - (a.creadoEn || 0));
+  if (!lista.length) {
+    tbody.innerHTML = '<tr><td colspan="6"><div class="empty">' + (state.clientes.length ? 'Aún no hay pagos. Registra el primero con el formulario de arriba.' : 'Primero registra clientes para poder asignarles pagos.') + '</div></td></tr>';
+    return;
+  }
+  const ICON_EDIT = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>';
+  const ICON_DEL = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
+  tbody.innerHTML = lista.map(p => {
+    const c = getPagoCliente(p);
+    return '<tr>' +
+      '<td><strong>' + esc(c ? c.nombre : '(cliente eliminado)') + '</strong></td>' +
+      '<td class="amount">' + esc(fmtMoney(p.monto)) + '</td>' +
+      '<td>' + fmtDate(p.fecha) + '</td>' +
+      '<td>' + esc(p.concepto) + '</td>' +
+      '<td>' + estadoPagoBadge(p.estado) + '</td>' +
+      '<td><div class="actions-cell">' +
+        '<button class="icon-btn" data-pago-accion="editar" data-id="' + p.id + '" title="Editar">' + ICON_EDIT + '</button>' +
+        '<button class="icon-btn danger" data-pago-accion="eliminar" data-id="' + p.id + '" title="Eliminar">' + ICON_DEL + '</button>' +
+      '</div></td></tr>';
+  }).join('');
+}
+
+document.getElementById('tbodyPagos').addEventListener('click', e => {
+  const btn = e.target.closest('[data-pago-accion]');
+  if (!btn) return;
+  const pago = state.pagos.find(p => p.id === btn.dataset.id);
+  if (!pago) { toast('El pago ya no existe.', 'error'); renderAll(); return; }
+  if (btn.dataset.pagoAccion === 'editar') {
+    document.getElementById('pagoId').value = pago.id;
+    document.getElementById('pagoCliente').value = pago.clienteId;
+    document.getElementById('pagoMonto').value = pago.monto;
+    document.getElementById('pagoFecha').value = pago.fecha;
+    document.getElementById('pagoConcepto').value = pago.concepto;
+    document.getElementById('pagoEstado').value = pago.estado;
+    document.getElementById('btnCancelarEdicionPago').style.display = 'inline-flex';
+    document.getElementById('formPago').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    toast('Editando pago. Modifica los datos y guarda.', 'warn');
+  }
+  if (btn.dataset.pagoAccion === 'eliminar') {
+    const c = getPagoCliente(pago);
+    askConfirm('Eliminar pago',
+      '¿Eliminar el pago de ' + fmtMoney(pago.monto) + ' (' + pago.concepto + ') de ' + (c ? c.nombre : 'un cliente') + '? Esta acción no se puede deshacer.',
+      () => {
+        state.pagos = state.pagos.filter(p => p.id !== pago.id);
+        savePagos();
+        if (document.getElementById('pagoId').value === pago.id) resetFormPago();
+        toast('Pago eliminado.', 'success');
+        renderAll();
+      });
+  }
+});
+
+/* ============================================================
+   JS — 8. HISTORIAL DE PAGOS (filtros y CSV)
+   ============================================================ */
+function pagosFiltrados() {
+  const cli = document.getElementById('histCliente').value;
+  const desde = document.getElementById('histDesde').value;
+  const hasta = document.getElementById('histHasta').value;
+  const est = document.getElementById('histEstado').value;
+  let lista = state.pagos.slice();
+  if (cli) lista = lista.filter(p => p.clienteId === cli);
+  if (desde) lista = lista.filter(p => p.fecha >= desde);
+  if (hasta) lista = lista.filter(p => p.fecha <= hasta);
+  if (est) lista = lista.filter(p => p.estado === est);
+  return lista.sort((a, b) => b.fecha.localeCompare(a.fecha) || (b.creadoEn || 0) - (a.creadoEn || 0));
+}
+function renderHistorial() {
+  const lista = pagosFiltrados();
+  const totalPag = lista.filter(p => p.estado === 'pagado').reduce((s, p) => s + p.monto, 0);
+  document.getElementById('badgeHistCount').textContent = lista.length + ' registro(s)';
+  document.getElementById('badgeHistTotal').textContent = 'Cobrado: ' + fmtMoney(totalPag);
+  const tbody = document.getElementById('tbodyHistorial');
+  if (!lista.length) {
+    tbody.innerHTML = '<tr><td colspan="6"><div class="empty">No hay pagos que coincidan con los filtros seleccionados.</div></td></tr>';
+    return;
+  }
+  const ICON_EDIT = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>';
+  const ICON_DEL = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
+  tbody.innerHTML = lista.map(p => {
+    const c = getPagoCliente(p);
+    return '<tr>' +
+      '<td>' + fmtDate(p.fecha) + '</td>' +
+      '<td><strong>' + esc(c ? c.nombre : '(cliente eliminado)') + '</strong></td>' +
+      '<td class="amount">' + esc(fmtMoney(p.monto)) + '</td>' +
+      '<td>' + esc(p.concepto) + '</td>' +
+      '<td>' + estadoPagoBadge(p.estado) + '</td>' +
+      '<td><div class="actions-cell">' +
+        '<button class="icon-btn" data-hist-accion="editar" data-id="' + p.id + '" title="Editar">' + ICON_EDIT + '</button>' +
+        '<button class="icon-btn danger" data-hist-accion="eliminar" data-id="' + p.id + '" title="Eliminar">' + ICON_DEL + '</button>' +
+      '</div></td></tr>';
+  }).join('');
+}
+['histCliente', 'histDesde', 'histHasta', 'histEstado'].forEach(id => {
+  document.getElementById(id).addEventListener('change', renderHistorial);
+});
+document.getElementById('btnLimpiarFiltros').addEventListener('click', () => {
+  document.getElementById('histCliente').value = '';
+  document.getElementById('histDesde').value = '';
+  document.getElementById('histHasta').value = '';
+  document.getElementById('histEstado').value = '';
+  renderHistorial();
+});
+document.getElementById('tbodyHistorial').addEventListener('click', e => {
+  const btn = e.target.closest('[data-hist-accion]');
+  if (!btn) return;
+  const pago = state.pagos.find(p => p.id === btn.dataset.id);
+  if (!pago) { toast('El pago ya no existe.', 'error'); renderAll(); return; }
+  if (btn.dataset.histAccion === 'editar') {
+    // Reutiliza el formulario de la sección Pagos
+    document.getElementById('pagoId').value = pago.id;
+    document.getElementById('pagoCliente').value = pago.clienteId;
+    document.getElementById('pagoMonto').value = pago.monto;
+    document.getElementById('pagoFecha').value = pago.fecha;
+    document.getElementById('pagoConcepto').value = pago.concepto;
+    document.getElementById('pagoEstado').value = pago.estado;
+    document.getElementById('btnCancelarEdicionPago').style.display = 'inline-flex';
+    showSection('pagos');
+    document.getElementById('formPago').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    toast('Editando pago en la sección Pagos.', 'warn');
+  }
+  if (btn.dataset.histAccion === 'eliminar') {
+    const c = getPagoCliente(pago);
+    askConfirm('Eliminar pago',
+      '¿Eliminar el pago de ' + fmtMoney(pago.monto) + ' (' + pago.concepto + ') de ' + (c ? c.nombre : 'un cliente') + '?',
+      () => {
+        state.pagos = state.pagos.filter(p => p.id !== pago.id);
+        savePagos();
+        toast('Pago eliminado.', 'success');
+        renderAll();
+      });
+  }
+});
+function descargarCSV(nombreArchivo, filas) {
+  const csv = filas.map(f => f.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+  const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = nombreArchivo;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 500);
+}
+document.getElementById('btnExportarHistorialCSV').addEventListener('click', () => {
+  const lista = pagosFiltrados();
+  if (!lista.length) { toast('No hay pagos para exportar con los filtros actuales.', 'warn'); return; }
+  const filas = [['Fecha', 'Cliente', 'Monto', 'Concepto', 'Estado']];
+  lista.forEach(p => {
+    const c = getPagoCliente(p);
+    filas.push([p.fecha, c ? c.nombre : '(cliente eliminado)', p.monto.toFixed(2), p.concepto, p.estado]);
+  });
+  descargarCSV('historial_pagos_' + todayISO() + '.csv', filas);
+  toast('Historial exportado a CSV.', 'success');
+});
+
+/* ============================================================
+   JS — 9. REPORTES
+   ============================================================ */
+function mesesConActividad() {
+  const set = new Set();
+  state.pagos.forEach(p => { const k = monthKey(p.fecha); if (k) set.add(k); });
+  state.clientes.forEach(c => { const k = monthKey(c.fechaRegistro); if (k) set.add(k); });
+  if (!set.size) set.add(todayISO().slice(0, 7));
+  return Array.from(set).sort();
+}
+function renderReportes() {
+  const st = calcularEstadisticas();
+  const totalCobrado = state.pagos.filter(p => p.estado === 'pagado').reduce((s, p) => s + p.monto, 0);
+  const totalPendiente = state.pagos.filter(p => p.estado === 'pendiente').reduce((s, p) => s + p.monto, 0);
+  const ticketProm = st.cantPagosMes ? st.ingresosMes / st.cantPagosMes : 0;
+  document.getElementById('reporteKpis').innerHTML =
+    '<div class="kv-item"><small>Total cobrado (histórico)</small><strong style="color:var(--green)">' + esc(fmtMoney(totalCobrado)) + '</strong></div>' +
+    '<div class="kv-item"><small>Total pendiente</small><strong style="color:var(--amber)">' + esc(fmtMoney(totalPendiente)) + '</strong></div>' +
+    '<div class="kv-item"><small>Pagos registrados</small><strong>' + state.pagos.length + '</strong></div>' +
+    '<div class="kv-item"><small>Ticket promedio (mes actual)</small><strong>' + esc(fmtMoney(ticketProm)) + '</strong></div>';
+  renderGraficoSVG('chartReporte', ingresosPorMes(mesesConActividad()), '#8b5cf6');
+  const tbody = document.getElementById('tbodyReporteClientes');
+  if (!state.clientes.length) {
+    tbody.innerHTML = '<tr><td colspan="6"><div class="empty">No hay clientes para reportar.</div></td></tr>';
+    return;
+  }
+  tbody.innerHTML = state.clientes.slice().sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')).map(c => {
+    const pagos = state.pagos.filter(p => p.clienteId === c.id);
+    const pagado = pagos.filter(p => p.estado === 'pagado').reduce((s, p) => s + p.monto, 0);
+    const pend = pagos.filter(p => p.estado === 'pendiente').reduce((s, p) => s + p.monto, 0);
+    const ultimo = pagos.map(p => p.fecha).sort().pop();
+    return '<tr>' +
+      '<td><strong>' + esc(c.nombre) + '</strong></td>' +
+      '<td>' + (c.estado === 'activo' ? '<span class="badge b-green">Activo</span>' : '<span class="badge b-red">Inactivo</span>') + '</td>' +
+      '<td>' + pagos.length + '</td>' +
+      '<td class="amount">' + esc(fmtMoney(pagado)) + '</td>' +
+      '<td>' + esc(fmtMoney(pend)) + '</td>' +
+      '<td>' + fmtDate(ultimo) + '</td></tr>';
+  }).join('');
+}
+document.getElementById('btnExportarReporteCSV').addEventListener('click', () => {
+  if (!state.clientes.length) { toast('No hay datos para exportar.', 'warn'); return; }
+  const filas = [['Cliente', 'Estado', 'Cantidad de pagos', 'Total pagado', 'Pendiente', 'Último pago']];
+  state.clientes.forEach(c => {
+    const pagos = state.pagos.filter(p => p.clienteId === c.id);
+    const pagado = pagos.filter(p => p.estado === 'pagado').reduce((s, p) => s + p.monto, 0);
+    const pend = pagos.filter(p => p.estado === 'pendiente').reduce((s, p) => s + p.monto, 0);
+    const ultimo = pagos.map(p => p.fecha).sort().pop() || '';
+    filas.push([c.nombre, c.estado, pagos.length, pagado.toFixed(2), pend.toFixed(2), ultimo]);
+  });
+  descargarCSV('reporte_clientes_' + todayISO() + '.csv', filas);
+  toast('Reporte exportado a CSV.', 'success');
+});
+
+/* ============================================================
+   JS — 10. CONFIGURACIÓN
+   ============================================================ */
+function aplicarConfig() {
+  const nombre = (state.config.nombreApp || 'FRP Admin').trim();
+  document.getElementById('brandName').childNodes[0].textContent = nombre;
+  document.title = nombre + ' — Gestión de Clientes y Pagos';
+  document.getElementById('cfgNombreApp').value = nombre;
+}
+document.getElementById('btnGuardarConfig').addEventListener('click', () => {
+  const nombre = document.getElementById('cfgNombreApp').value.trim();
+  setErr('errCfgNombre', '');
+  if (nombre.length < 3) { setErr('errCfgNombre', 'El nombre debe tener al menos 3 caracteres.'); return; }
+  state.config.nombreApp = nombre;
+  saveConfig();
+  aplicarConfig();
+  toast('Configuración guardada.', 'success');
+});
+document.getElementById('btnExportarBackup').addEventListener('click', () => {
+  const respaldo = { app: 'FRP Admin', version: 1, exportadoEl: new Date().toISOString(), clientes: state.clientes, pagos: state.pagos, config: state.config };
+  const blob = new Blob([JSON.stringify(respaldo, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'respaldo_frp_' + todayISO() + '.json';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 500);
+  toast('Respaldo descargado.', 'success');
+});
+document.getElementById('btnImportarBackup').addEventListener('click', () => document.getElementById('fileImportar').click());
+document.getElementById('fileImportar').addEventListener('change', e => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const data = JSON.parse(reader.result);
+      if (!data || !Array.isArray(data.clientes) || !Array.isArray(data.pagos)) throw new Error('formato');
+      askConfirm('Importar respaldo',
+        'Esto reemplazará los datos actuales (' + state.clientes.length + ' clientes, ' + state.pagos.length + ' pagos) por los del respaldo (' + data.clientes.length + ' clientes, ' + data.pagos.length + ' pagos). ¿Continuar?',
+        () => {
+          state.clientes = data.clientes.filter(c => c && c.id && c.nombre);
+          const idsValidos = new Set(state.clientes.map(c => c.id));
+          state.pagos = data.pagos.filter(p => p && p.id && idsValidos.has(p.clienteId));
+          if (data.config && typeof data.config === 'object') state.config = data.config;
+          saveClientes(); savePagos(); saveConfig();
+          aplicarConfig();
+          toast('Respaldo importado correctamente.', 'success');
+          renderAll();
+        });
+    } catch (err) {
+      toast('El archivo no es un respaldo válido.', 'error');
+    }
+  };
+  reader.onerror = () => toast('No se pudo leer el archivo.', 'error');
+  reader.readAsText(file);
+});
+document.getElementById('btnBorrarTodo').addEventListener('click', () => {
+  askConfirm('Eliminar todos los datos',
+    'Se eliminarán permanentemente los ' + state.clientes.length + ' clientes y ' + state.pagos.length + ' pagos almacenados. Esta acción no se puede deshacer. ¿Deseas continuar?',
+    () => {
+      state.clientes = [];
+      state.pagos = [];
+      saveClientes(); savePagos();
+      resetFormPago();
+      toast('Todos los datos fueron eliminados.', 'success');
+      renderAll();
+    });
+});
+function renderInfoAlmacenamiento() {
+  let bytes = 0;
+  Object.values(LS_KEYS).forEach(k => { const v = localStorage.getItem(k); if (v) bytes += v.length * 2; });
+  document.getElementById('infoAlmacenamiento').innerHTML =
+    '<div class="kv-item"><small>Clientes almacenados</small><strong>' + state.clientes.length + '</strong></div>' +
+    '<div class="kv-item"><small>Pagos almacenados</small><strong>' + state.pagos.length + '</strong></div>' +
+    '<div class="kv-item"><small>Espacio usado (aprox.)</small><strong>' + (bytes / 1024).toFixed(1) + ' KB</strong></div>' +
+    '<div class="kv-item"><small>Almacenamiento</small><strong>LocalStorage local</strong></div>';
+}
+
+/* ============================================================
+   JS — 11. ARRANQUE
+   ============================================================ */
+function renderAll() {
+  llenarSelectClientes();
+  renderDashboard();
+  renderClientes();
+  renderPagos();
+  renderHistorial();
+  renderReportes();
+  renderInfoAlmacenamiento();
+}
+(function init() {
+  loadState();
+  aplicarConfig();
+  document.getElementById('todayBadge').textContent = new Date().toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  document.getElementById('pagoFecha').value = todayISO();
+  renderAll();
+})();
+</script>
+</body>
+</html>
